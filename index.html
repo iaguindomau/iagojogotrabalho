@@ -103,7 +103,7 @@
       </div>
     </div>
 
-    <footer>iago fez com auxilio</footer>
+    <footer>Feito com ❤️ — abra este arquivo localmente em um navegador moderno.</footer>
   </div>
 
   <template id="key-template"><div class="key" data-key></div></template>
@@ -115,10 +115,17 @@
       {word: 'hipotenusa', hint: 'Maior lado de um triângulo retângulo'},
       {word: 'oxigenacao', hint: 'Processo de fornecimento de oxigênio aos tecidos'},
       {word: 'revolucao', hint: 'Mudança profunda na estrutura social ou política'},
-      {word: 'clorofila', hint: 'Pigmento responsável pela fotossíntese nas plantas'},
-      {word: 'epistemologia', hint: 'Estudo do conhecimento'},
-      {word: 'paralelepipedo', hint: 'Figura geométrica muito citada na escola'},
-      {word: 'nebulosa', hint: 'Nuvem interestelar de poeira e gases'}
+      {word: 'clorofila', hint: 'Pigmento responsável pela fotossíntese'},
+      {word: 'gravidade', hint: 'Força que atrai corpos entre si'},
+      {word: 'constelacao', hint: 'Conjunto de estrelas visíveis agrupadas'},
+      {word: 'hemisferio', hint: 'Metade de um globo'},
+      {word: 'paralelepipedo', hint: 'Sólido geométrico de seis faces retangulares'},
+      {word: 'fotossintese', hint: 'Processo pelo qual plantas produzem energia'},
+      {word: 'arqueologia', hint: 'Estudo de culturas antigas por vestígios materiais'},
+      {word: 'criptografia', hint: 'Técnica de cifrar informações'},
+      {word: 'osmoses', hint: 'Movimento de solvente através de membrana semipermeável'},
+      {word: 'metamorfose', hint: 'Transformação estruturada em seres vivos'},
+      {word: 'atmosfera', hint: 'Camada de gases ao redor de um planeta'}
     ];
 
     // --- Estado do jogo ---
@@ -154,7 +161,11 @@
 
     function pickWord(){
       const idx = Math.floor(Math.random()*words.length);
-      return words[idx];
+      const chosen = words[idx];
+      // remove word so it won't repeat
+      words.splice(idx, 1);
+      localStorage.setItem('forca_words', JSON.stringify(words));
+      return chosen;
     }
 
     function startTimer(){

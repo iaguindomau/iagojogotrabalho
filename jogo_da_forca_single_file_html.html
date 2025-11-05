@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Jogo da Forca</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--accent:#60a5fa;--muted:#98a0b3;--danger:#f87171}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial;background:linear-gradient(180deg,#071020 0%,#081226 100%);color:#e6eef8;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+    .container{width:100%;max-width:920px;background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));border-radius:14px;padding:20px;box-shadow:0 8px 30px rgba(2,6,23,0.6);display:grid;grid-template-columns:360px 1fr;gap:20px}
+    header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between}
+    h1{font-size:20px;margin:0}
+    .left{display:flex;flex-direction:column;gap:12px}
+    .hangman-wrap{width:100%;height:300px;background:linear-gradient(180deg,rgba(255,255,255,0.01),transparent);border-radius:10px;padding:12px;display:flex;align-items:center;justify-content:center}
+    svg{max-width:100%;height:100%}
+    .word-box{background:rgba(255,255,255,0.02);padding:12px;border-radius:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+    .letter{min-width:28px;height:36px;border-radius:6px;background:rgba(255,255,255,0.02);display:flex;align-items:center;justify-content:center;font-weight:700;letter-spacing:2px}
+    .controls{display:flex;gap:8px}
+    button{background:var(--accent);color:#062033;border:0;padding:8px 12px;border-radius:8px;font-weight:600;cursor:pointer}
+    button.ghost{background:transparent;color:var(--accent);border:1px solid rgba(96,165,250,0.15)}
+    .right{display:flex;flex-direction:column;gap:12px}
+    .keyboard{display:grid;grid-template-columns:repeat(10,1fr);gap:8px}
+    .key{background:rgba(255,255,255,0.02);padding:10px;border-radius:8px;text-align:center;cursor:pointer;user-select:none}
+    .key.disabled{opacity:0.35;cursor:not-allowed}
+    .meta{display:flex;gap:8px;align-items:center}
+    .small{font-size:13px;color:var(--muted)}
+    .status{padding:8px;border-radius:8px;background:rgba(255,255,255,0.02);}
+    .danger{color:var(--danger)}
+    footer{grid-column:1/-1;text-align:right;font-size:12px;color:var(--muted);}
+    @media (max-width:880px){.container{grid-template-columns:1fr;}.left{order:2}.right{order:1}}
+  </style>
+</head>
+<body>
+  <div class="container" role="application" aria-label="Jogo da Forca">
+    <header>
+      <h1>Jogo da Forca</h1>
+      <div class="meta small">
+        <span id="wrong-count">Erros: 0 / 6</span>
+        <button id="new-btn" class="ghost">Novo jogo</button>
+      </div>
+    </header>
+
+    <div class="left">
+      <div class="hangman-wrap" aria-hidden="true">
+        <!-- SVG hangman with parts shown progressively -->
+        <svg id="hangman" viewBox="0 0 200 260" xmlns="http://www.w3.org/2000/svg">
+          <!-- base -->
+          <line x1="10" y1="240" x2="190" y2="240" stroke="#2b3440" stroke-width="6" stroke-linecap="round" />
+          <!-- pole -->
+          <line x1="50" y1="240" x2="50" y2="20" stroke="#2b3440" stroke-width="6" stroke-linecap="round" />
+          <line x1="50" y1="20" x2="140" y2="20" stroke="#2b3440" stroke-width="6" stroke-linecap="round" />
+          <line x1="140" y1="20" x2="140" y2="40" stroke="#2b3440" stroke-width="6" stroke-linecap="round" />
+
+          <!-- parts (hidden by default) -->
+          <circle id="part-head" cx="140" cy="60" r="16" fill="none" stroke="#e6eef8" stroke-width="4" opacity="0"/>
+          <line id="part-body" x1="140" y1="76" x2="140" y2="130" stroke="#e6eef8" stroke-width="4" stroke-linecap="round" opacity="0"/>
+          <line id="part-arm-l" x1="140" y1="90" x2="115" y2="110" stroke="#e6eef8" stroke-width="4" stroke-linecap="round" opacity="0"/>
+          <line id="part-arm-r" x1="140" y1="90" x2="165" y2="110" stroke="#e6eef8" stroke-width="4" stroke-linecap="round" opacity="0"/>
+          <line id="part-leg-l" x1="140" y1="130" x2="120" y2="170" stroke="#e6eef8" stroke-width="4" stroke-linecap="round" opacity="0"/>
+          <line id="part-leg-r" x1="140" y1="130" x2="160" y2="170" stroke="#e6eef8" stroke-width="4" stroke-linecap="round" opacity="0"/>
+        </svg>
+      </div>
+
+      <div class="word-box" id="word-box" aria-live="polite" aria-atomic="true" style="min-height:56px"></div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:8px">
+        <div class="small">Dica: <span id="hint" class="small">—</span></div>
+        <div class="controls">
+          <button id="hint-btn" class="ghost">Mostrar dica (-1 erro)</button>
+          <button id="add-word-btn">Adicionar palavra</button>
+        </div>
+      </div>
+
+      <div style="margin-top:8px" class="small">Palavras do jogo: <span id="word-count">0</span></div>
+    </div>
+
+    <div class="right">
+      <div class="status">
+        <div><strong id="status-text">Adivinhe a palavra</strong></div>
+        <div class="small" style="margin-top:6px">Use o teclado abaixo ou seu teclado físico. Você tem 6 chances.</div>
+      </div>
+
+      <div style="margin-top:12px">
+        <div class="keyboard" id="keyboard" role="region" aria-label="Teclado de letras"></div>
+      </div>
+
+      <div style="margin-top:12px;display:flex;gap:8px;align-items:center;justify-content:space-between">
+        <div class="small">Tempo: <span id="timer">00:00</span></div>
+        <div style="display:flex;gap:8px">
+          <button id="giveup" class="ghost">Desistir</button>
+          <button id="share">Compartilhar</button>
+        </div>
+      </div>
+
+      <div style="margin-top:12px;background:rgba(255,255,255,0.01);padding:10px;border-radius:8px;font-size:13px">
+        <strong>Dicas de uso</strong>
+        <ul style="margin:8px 0 0 18px;padding:0;color:var(--muted)">
+          <li>Clique nas letras ou use o teclado.</li>
+          <li>Clique em "Novo jogo" para reiniciar com palavra aleatória.</li>
+          <li>Adicione palavras personalizadas com o botão "Adicionar palavra".</li>
+        </ul>
+      </div>
+    </div>
+
+    <footer>Feito com ❤️ — abra este arquivo localmente em um navegador moderno.</footer>
+  </div>
+
+  <template id="key-template"><div class="key" data-key></div></template>
+
+  <script>
+    // --- Dados iniciais ---
+    const initialWords = [
+      {word: 'javascript', hint: 'Linguagem de programação para web'},
+      {word: 'computador', hint: 'Máquina eletrônica'},
+      {word: 'brasil', hint: 'País da América do Sul'},
+      {word: 'hangman', hint: 'Nome em inglês do jogo'},
+      {word: 'galaxia', hint: 'Sistema de estrelas'},
+      {word: 'árvore', hint: 'Vegetal alto com tronco'},
+      {word: 'coração', hint: 'Órgão vital e símbolo de amor'},
+      {word: 'bicicleta', hint: 'Meio de transporte com pedais'}
+    ];
+
+    // --- Estado do jogo ---
+    let words = JSON.parse(localStorage.getItem('forca_words')) || initialWords.slice();
+    let secret = '';
+    let secretNormalized = '';
+    let revealed = [];
+    let wrongs = 0;
+    const maxWrongs = 6;
+    let startedAt = null;
+    let timerInterval = null;
+
+    // --- Elementos ---
+    const wordBox = document.getElementById('word-box');
+    const wrongCount = document.getElementById('wrong-count');
+    const newBtn = document.getElementById('new-btn');
+    const keyboardEl = document.getElementById('keyboard');
+    const statusText = document.getElementById('status-text');
+    const hintEl = document.getElementById('hint');
+    const hintBtn = document.getElementById('hint-btn');
+    const partIds = ['part-head','part-body','part-arm-l','part-arm-r','part-leg-l','part-leg-r'];
+    const wordCountEl = document.getElementById('word-count');
+    const addWordBtn = document.getElementById('add-word-btn');
+    const timerEl = document.getElementById('timer');
+    const giveupBtn = document.getElementById('giveup');
+    const shareBtn = document.getElementById('share');
+
+    // --- Utilitários ---
+    function normalize(s){
+      // remove acentos e maiúsculas para comparação
+      return s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+    }
+
+    function pickWord(){
+      const idx = Math.floor(Math.random()*words.length);
+      return words[idx];
+    }
+
+    function startTimer(){
+      startedAt = Date.now();
+      clearInterval(timerInterval);
+      timerInterval = setInterval(()=>{
+        const diff = Math.floor((Date.now()-startedAt)/1000);
+        const mm = String(Math.floor(diff/60)).padStart(2,'0');
+        const ss = String(diff%60).padStart(2,'0');
+        timerEl.textContent = `${mm}:${ss}`;
+      },500);
+    }
+
+    function stopTimer(){
+      clearInterval(timerInterval);
+    }
+
+    function renderHangman(){
+      for(let i=0;i<partIds.length;i++){
+        const el = document.getElementById(partIds[i]);
+        el.style.opacity = i < wrongs ? '1' : '0';
+      }
+      wrongCount.textContent = `Erros: ${wrongs} / ${maxWrongs}`;
+    }
+
+    function renderWord(){
+      wordBox.innerHTML = '';
+      revealed.forEach(ch => {
+        const d = document.createElement('div');
+        d.className = 'letter';
+        d.textContent = ch === '\n' ? ' ' : (ch === '_' ? '' : ch.toUpperCase());
+        wordBox.appendChild(d);
+      });
+    }
+
+    function setStatus(text, danger=false){
+      statusText.textContent = text;
+      statusText.classList.toggle('danger', !!danger);
+    }
+
+    function revealAll(){
+      revealed = secret.split('').map(c => c === ' ' ? '\n' : c);
+      renderWord();
+    }
+
+    function checkWin(){
+      if(revealed.filter(c=>c!=='\n').every((c,i)=> normalize(c) === normalize(secret[i]) )){
+        setStatus('Você venceu! 🎉');
+        stopTimer();
+        disableAllKeys();
+        return true;
+      }
+      return false;
+    }
+
+    function lose(){
+      setStatus('Você perdeu 😢 — palavra: ' + secret.toUpperCase(), true);
+      revealAll();
+      stopTimer();
+      disableAllKeys();
+    }
+
+    // --- Teclado ---
+    const letters = 'abcdefghijklmnopqrstuvwxyzáéíóúâêîôûãõç'.split('');
+    function buildKeyboard(){
+      keyboardEl.innerHTML = '';
+      letters.forEach(l=>{
+        const t = document.getElementById('key-template').content.cloneNode(true);
+        const key = t.querySelector('[data-key]');
+        key.textContent = l.toUpperCase();
+        key.dataset.letter = l;
+        key.addEventListener('click',()=>handleGuess(l));
+        keyboardEl.appendChild(key);
+      });
+    }
+
+    function disableAllKeys(){
+      document.querySelectorAll('.key').forEach(k=>k.classList.add('disabled'));
+    }
+
+    function enableAllKeys(){
+      document.querySelectorAll('.key').forEach(k=>k.classList.remove('disabled'));
+    }
+
+    function markKey(letter, correct){
+      const key = [...document.querySelectorAll('.key')].find(k=>k.dataset.letter===letter);
+      if(key) key.classList.add('disabled');
+      if(correct && key) key.style.background = 'linear-gradient(90deg, rgba(96,165,250,0.14), rgba(96,165,250,0.06))';
+    }
+
+    // --- Jogo principal ---
+    function newGame(){
+      if(words.length === 0){
+        alert('Nenhuma palavra disponível. Adicione palavras primeiro.');
+        return;
+      }
+      const picked = pickWord();
+      secret = picked.word;
+      secretNormalized = normalize(secret);
+      revealed = secret.split('').map(ch => ch === ' ' ? '\n' : (/[A-Za-zÀ-ÖØ-öø-ÿ]/.test(ch) ? '_' : ch));
+      wrongs = 0;
+      renderHangman();
+      renderWord();
+      setStatus('Adivinhe a palavra');
+      hintEl.textContent = picked.hint || '—';
+      enableAllKeys();
+      startTimer();
+    }
+
+    function handleGuess(letter){
+      if(document.querySelector('.key.disabled[data-letter="'+letter+'"]')) return;
+      const n = normalize(letter);
+      let found = false;
+      for(let i=0;i<secret.length;i++){
+        if(normalize(secret[i]) === n){
+          revealed[i] = secret[i];
+          found = true;
+        }
+      }
+      if(found){
+        markKey(letter, true);
+        renderWord();
+        checkWin();
+      } else {
+        wrongs++;
+        markKey(letter, false);
+        renderHangman();
+        if(wrongs >= maxWrongs) lose();
+      }
+    }
+
+    // --- Eventos UI ---
+    newBtn.addEventListener('click', newGame);
+    hintBtn.addEventListener('click', ()=>{
+      if(wrongs >= maxWrongs) return;
+      wrongs = Math.min(maxWrongs, wrongs + 1);
+      renderHangman();
+      hintBtn.disabled = true;
+      setStatus('Dica mostrada (custo: 1 erro)', false);
+    });
+
+    addWordBtn.addEventListener('click', ()=>{
+      const word = prompt('Digite a nova palavra (sem acentos obrigatórios):');
+      if(!word) return;
+      const hint = prompt('Digite uma dica opcional para essa palavra:') || '';
+      words.push({word: word.trim(), hint: hint.trim()});
+      localStorage.setItem('forca_words', JSON.stringify(words));
+      wordCountEl.textContent = words.length;
+      setStatus('Palavra adicionada ✅');
+    });
+
+    giveupBtn.addEventListener('click', ()=>{
+      if(!confirm('Tem certeza que deseja desistir?')) return;
+      lose();
+    });
+
+    shareBtn.addEventListener('click', ()=>{
+      const text = `Estou jogando Forca — tente adivinhar: ${secret.replace(/./g,'_ ')} (erros ${wrongs}/${maxWrongs})`;
+      if(navigator.share){
+        navigator.share({title:'Forca',text});
+      } else {
+        prompt('Copie e compartilhe:', text);
+      }
+    });
+
+    // permitir uso do teclado físico
+    window.addEventListener('keydown', (e)=>{
+      if(e.key.length===1 && /[a-zA-ZáéíóúâêîôûãõçÁÉÍÓÚÂÊÎÔÛÃÕÇ]/.test(e.key)){
+        handleGuess(e.key.toLowerCase());
+      }
+    });
+
+    // --- Inicialização ---
+    buildKeyboard();
+    wordCountEl.textContent = words.length;
+    newGame();
+  </script>
+</body>
+</html>
